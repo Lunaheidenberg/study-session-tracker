@@ -31,9 +31,14 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v
+      
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-      - name: Build Docker image
-        run: docker build -t study-session-tracker:ci .
+      - name: Prepare image name
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
       - name: Login to GHCR
         if: github.event_name == 'push'
@@ -43,13 +48,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Tag and push Docker image
-        if: github.event_name == 'push'
-        run: |
-          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-          docker tag study-session-tracker:ci "$IMAGE:$GITHUB_SHA"
-          docker tag study-session-tracker:ci "$IMAGE:latest"
-
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
